@@ -358,6 +358,22 @@ describe("BlockRenderer", () => {
 		expect(screen.getByText("Configure your integration.")).toBeTruthy();
 	});
 
+	it("section block constrains long unbroken text beside an accessory", () => {
+		const longToken = "https://carrier.example.com/track/" + "9".repeat(120);
+		renderBlocks([
+			{
+				type: "section",
+				text: longToken,
+				accessory: { type: "button", action_id: "approve", label: "Approve" },
+			},
+		]);
+
+		const textEl = screen.getByText(longToken);
+		expect(textEl.className).toContain("min-w-0");
+		expect(textEl.className).toContain("break-words");
+		expect(screen.getByText("Approve")).toBeTruthy();
+	});
+
 	it("section block renders accessory button", () => {
 		renderBlocks([
 			{

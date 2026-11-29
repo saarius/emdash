@@ -12,7 +12,7 @@ export function SectionBlockComponent({
 }) {
 	return (
 		<div className="flex items-start justify-between gap-4">
-			<div className="flex-1 text-kumo-default">{block.text}</div>
+			<div className="min-w-0 flex-1 break-words text-kumo-default">{block.text}</div>
 			{block.accessory && (
 				<div className="flex-shrink-0">
 					{renderElement(block.accessory, onAction, undefined, resolveLinkTarget)}
