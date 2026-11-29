@@ -921,4 +921,41 @@ describe("BlockRenderer", () => {
 			value: "item_1",
 		});
 	});
+
+	it("date_input associates its label with the native date input", () => {
+		const onAction = vi.fn();
+		renderBlocks(
+			[
+				{
+					type: "form",
+					block_id: "availability_form",
+					fields: [
+						{
+							type: "date_input",
+							action_id: "expected_ship_date",
+							label: "Expected ship date",
+							initial_value: "2026-12-10",
+						},
+					],
+					submit: { label: "Save", action_id: "save_availability" },
+				},
+			],
+			onAction,
+		);
+
+		const input = screen.getByLabelText("Expected ship date") as HTMLInputElement;
+		const label = screen.getByText("Expected ship date") as HTMLLabelElement;
+		expect(input.type).toBe("date");
+		expect(input.value).toBe("2026-12-10");
+		expect(label.control).toBe(input);
+
+		fireEvent.change(input, { target: { value: "2026-12-15" } });
+		fireEvent.click(screen.getByText("Save"));
+		expect(onAction).toHaveBeenCalledWith({
+			type: "form_submit",
+			action_id: "save_availability",
+			block_id: "availability_form",
+			values: { expected_ship_date: "2026-12-15" },
+		});
+	});
 });

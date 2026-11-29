@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useState } from "react";
 
 import { FormOwnerContext } from "../form-context.js";
 import type { BlockInteraction, DateInputElement } from "../types.js";
@@ -12,6 +12,7 @@ export function DateInputElementComponent({
 	onAction: (interaction: BlockInteraction) => void;
 	onChange?: (actionId: string, value: unknown) => void;
 }) {
+	const id = useId();
 	const form = useContext(FormOwnerContext);
 	const [value, setValue] = useState(element.initial_value ?? "");
 
@@ -45,8 +46,11 @@ export function DateInputElementComponent({
 
 	return (
 		<div className="flex flex-col gap-1">
-			<label className="text-sm font-medium text-kumo-text">{element.label}</label>
+			<label htmlFor={id} className="text-sm font-medium text-kumo-text">
+				{element.label}
+			</label>
 			<input
+				id={id}
 				form={form}
 				type="date"
 				value={value}
