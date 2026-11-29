@@ -346,6 +346,12 @@ export interface SandboxRunner {
 	 * doesn't exist when the sandbox runner is constructed.
 	 */
 	setEmailSend(callback: SandboxEmailSendCallback | null): void;
+	/**
+	 * Provide a live check for whether an email provider is currently selected.
+	 * When wired, sandboxed plugins only receive `ctx.email` while this returns
+	 * true, matching native `PluginContextFactory` behavior.
+	 */
+	setEmailAvailable?(isAvailable: (() => boolean) | null): void;
 	setCommentModerate?(callback: SandboxCommentModerateCallback | null): void;
 	setContentCreate?(callback: SandboxContentCreateCallback | null): void;
 	setContentActions?(callback: ContentActionCallbacks | null): void;

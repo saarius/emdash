@@ -142,6 +142,7 @@ export class CloudflareSandboxRunner implements SandboxRunner {
 	private contentCreate: SandboxContentCreateCallback | null = null;
 	private contentActions: ContentActionCallbacks | null;
 	private commentModerate: SandboxCommentModerateCallback | null;
+	private emailAvailable: (() => boolean) | null = null;
 	private readonly contentCreateRuntimeId = crypto.randomUUID();
 	private readonly contentActionsRuntimeId = crypto.randomUUID();
 	private readonly taxonomyWriteRuntimeId = crypto.randomUUID();
@@ -184,6 +185,10 @@ export class CloudflareSandboxRunner implements SandboxRunner {
 	 */
 	setEmailSend(callback: SandboxEmailSendCallback | null): void {
 		setEmailSendCallback(callback);
+	}
+
+	setEmailAvailable(isAvailable: (() => boolean) | null): void {
+		this.emailAvailable = isAvailable;
 	}
 
 	setCommentModerate(callback: SandboxCommentModerateCallback | null): void {
@@ -290,6 +295,7 @@ export class CloudflareSandboxRunner implements SandboxRunner {
 						i18nConfig: getI18nConfig(),
 					},
 				),
+			() => (this.emailAvailable ? this.emailAvailable() : true),
 		);
 
 		this.plugins.set(pluginId, plugin);
@@ -354,6 +360,7 @@ class CloudflareSandboxedPlugin implements SandboxedPluginInstance {
 		private readonly httpFetchKey?: string,
 		private readonly mediaStorageKey?: string,
 		private readonly createRuntimeBridge?: (invocationId: string) => PluginRuntimeBridge,
+		private readonly isEmailAvailable?: () => boolean,
 	) {
 		this.id = `${manifest.id}:${manifest.version}`;
 		this.workerName = isolateKey ? `${this.id}:${isolateKey}` : this.id;
@@ -506,6 +513,7 @@ class CloudflareSandboxedPlugin implements SandboxedPluginInstance {
 				event,
 				invocationId,
 				this.createRuntimeBridge?.(invocationId),
+				this.isEmailAvailable ? this.isEmailAvailable() : true,
 			);
 		});
 		return this.withWallTimeLimit(`hook:${hookName}`, invocationId, invocation);
@@ -539,6 +547,7 @@ class CloudflareSandboxedPlugin implements SandboxedPluginInstance {
 				request,
 				invocationId,
 				this.createRuntimeBridge?.(invocationId),
+				this.isEmailAvailable ? this.isEmailAvailable() : true,
 			);
 			const envelope = getSandboxRouteErrorEnvelope(routeResult);
 			if (envelope) throw createSandboxRouteError(envelope.error.code);
@@ -565,6 +574,7 @@ interface PluginEntrypoint {
 		event: unknown,
 		invocationId: string,
 		runtimeBridge?: PluginRuntimeBridge,
+		emailAvailable?: boolean,
 	): Promise<unknown>;
 	invokeRoute(
 		routeName: string,
@@ -572,6 +582,7 @@ interface PluginEntrypoint {
 		request: SerializedRequest,
 		invocationId: string,
 		runtimeBridge?: PluginRuntimeBridge,
+		emailAvailable?: boolean,
 	): Promise<unknown>;
 }
 

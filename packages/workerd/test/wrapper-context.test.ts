@@ -271,4 +271,50 @@ describe("Workerd generated plugin context", () => {
 			} as RequestInit),
 		).rejects.toThrow(/request body exceeds the 8388608 byte limit/i);
 	});
+
+	it("omits ctx.email when email:send is granted but host email is unavailable", async () => {
+		const generated = generatePluginWrapper(
+			{
+				id: "email-wrapper",
+				version: "1.0.0",
+				capabilities: ["email:send"],
+				allowedHosts: [],
+				storage: {},
+				hooks: [],
+				routes: [],
+				admin: {},
+			},
+			{ backingServiceUrl: "http://bridge", authToken: "auth", invokeToken: "invoke" },
+		);
+		const end = generated.indexOf("\nexport default {");
+		if (end < 0) throw new Error("Generated worker entry point is missing");
+		const source = generated
+			.slice(0, end)
+			.replace('import pluginModule from "sandbox-plugin.js";', "");
+		const calls: string[] = [];
+		const fetch = async (url: string) => {
+			calls.push(url);
+			return Response.json({ result: null });
+		};
+		// eslint-disable-next-line no-implied-eval -- generated worker context is exercised with a local bridge
+		const factory = new Function(
+			"fetch",
+			"pluginModule",
+			"emailAvailable",
+			`${source}\nreturn createContext(undefined, "inv-1", emailAvailable);`,
+		);
+		const unavailableContext = factory(fetch, {}, false) as { email?: unknown };
+		expect(unavailableContext.email).toBeUndefined();
+
+		const availableContext = factory(fetch, {}, true) as {
+			email?: { send(message: { to: string; subject: string; text: string }): Promise<void> };
+		};
+		expect(availableContext.email?.send).toBeTypeOf("function");
+		await availableContext.email?.send({
+			to: "shopper@example.com",
+			subject: "Order confirmed",
+			text: "Thanks for your order.",
+		});
+		expect(calls).toEqual(["http://bridge/email/send"]);
+	});
 });

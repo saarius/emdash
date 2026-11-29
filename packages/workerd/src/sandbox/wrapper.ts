@@ -378,7 +378,7 @@ async function bridgeCall(method, body) {
 // Context Factory
 // -----------------------------------------------------------------------------
 
-function createContext(originHook, invocationId) {
+function createContext(originHook, invocationId, emailAvailable = true) {
 	const kv = {
 		get: (key) => bridgeCall("kv/get", { key }),
 		set: (key, value) => bridgeCall("kv/set", { key, value }),
@@ -625,7 +625,7 @@ function createContext(originHook, invocationId) {
 		} : {})
 	} : undefined;
 
-	const email = ${hasEmailSend} ? {
+	const email = ${hasEmailSend} && emailAvailable !== false ? {
 		send: (message) => bridgeCall("email/send", { message }),
 	} : undefined;
 
@@ -700,8 +700,8 @@ export default {
 		// Hook invocation: POST /hook/{hookName}
 		if (url.pathname.startsWith("/hook/")) {
 			const hookName = url.pathname.slice(6); // Remove "/hook/"
-			const { event, invocationId } = await request.json();
-			const ctx = createContext(hookName, invocationId);
+			const { event, invocationId, emailAvailable } = await request.json();
+			const ctx = createContext(hookName, invocationId, emailAvailable);
 
 			const hookDef = hooks[hookName];
 			if (!hookDef) {
@@ -724,11 +724,11 @@ export default {
 		// Route invocation: POST /route/{routeName}
 		if (url.pathname.startsWith("/route/")) {
 			const routeName = url.pathname.slice(7); // Remove "/route/"
-			const { input, request: serializedRequest, invocationId } = JSON.parse(
+			const { input, request: serializedRequest, invocationId, emailAvailable } = JSON.parse(
 				await request.text(),
 				transportReviver,
 			);
-			const ctx = createContext(undefined, invocationId);
+			const ctx = createContext(undefined, invocationId, emailAvailable);
 
 			const route = routes[routeName];
 			if (!route) {

@@ -241,4 +241,45 @@ describe("Cloudflare sandbox email delivery", () => {
 			"Provider unavailable",
 		);
 	});
+
+	it("passes live email availability from setEmailAvailable into plugin invocations", async () => {
+		const observedAvailability: Array<boolean | undefined> = [];
+		mocks.loader.get.mockImplementationOnce(
+			(
+				_name: string,
+				create: () => {
+					env: {
+						BRIDGE: {
+							emailSend: (msg: Parameters<SandboxEmailSendCallback>[0]) => Promise<void>;
+						};
+					};
+				},
+			) => {
+				create();
+				return {
+					getEntrypoint: () => ({
+						invokeRoute: async (
+							_route: string,
+							_input: Parameters<SandboxEmailSendCallback>[0],
+							_req?: unknown,
+							_invId?: string,
+							_runtimeBridge?: unknown,
+							emailAvailable?: boolean,
+						) => {
+							observedAvailability.push(emailAvailable);
+						},
+					}),
+				};
+			},
+		);
+
+		let available = false;
+		const runner = createRunner();
+		runners.push(runner);
+		runner.setEmailAvailable(() => available);
+		const plugin = await runner.load(manifest, "export default {};");
+
+		await plugin.invokeRoute("subscribe", message, request);
+		expect(observedAvailability).toEqual([false]);
+	});
 });

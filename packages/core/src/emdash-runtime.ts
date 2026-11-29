@@ -3138,6 +3138,7 @@ export class EmDashRuntime {
 		// email pipeline since it didn't exist yet)
 		if (sandboxRunner) {
 			sandboxRunner.setEmailSend((message, pluginId) => emailPipeline.send(message, pluginId));
+			sandboxRunner.setEmailAvailable?.(() => emailPipeline.isAvailable());
 		}
 
 		// ── Cron system ──────────────────────────────────────────────────

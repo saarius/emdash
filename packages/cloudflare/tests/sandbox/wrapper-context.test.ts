@@ -360,4 +360,85 @@ describe("Cloudflare generated plugin context", () => {
 			worker.invokeRoute("admin", { type: "page_load", page: "/overview" }, { ui }),
 		).resolves.toEqual(ui);
 	});
+
+	it("omits ctx.email when email:send is granted but host email is unavailable", async () => {
+		const source = generatePluginWrapper({
+			id: "email-context-wrapper",
+			version: "1.0.0",
+			capabilities: ["email:send"],
+			allowedHosts: [],
+			storage: {},
+			hooks: ["plugin:activate"],
+			routes: ["status"],
+			admin: {},
+		})
+			.replace('import { WorkerEntrypoint } from "cloudflare:workers";', "")
+			.replace('import pluginModule from "sandbox-plugin.js";', "")
+			.replace("export default class PluginEntrypoint", "return class PluginEntrypoint");
+		class WorkerEntrypoint {
+			constructor(readonly env: Record<string, unknown>) {}
+		}
+		const emailSend = vi.fn().mockResolvedValue(undefined);
+		const pluginModule = {
+			hooks: {
+				"plugin:activate": (_event: unknown, ctx: Record<string, unknown>) => Boolean(ctx.email),
+			},
+			routes: {
+				status: {
+					handler: async (
+						_route: Record<string, unknown>,
+						ctx: { email?: { send(msg: Record<string, string>): Promise<void> } },
+					) => {
+						if (!ctx.email) return { configured: false };
+						await ctx.email.send({
+							to: "buyer@example.com",
+							subject: "Order confirmed",
+							text: "Thanks",
+						});
+						return { configured: true };
+					},
+				},
+			},
+		};
+		// eslint-disable-next-line no-implied-eval -- generated worker module is exercised in an isolated function scope
+		const factory = new Function("WorkerEntrypoint", "pluginModule", source);
+		const Entrypoint = factory(WorkerEntrypoint, pluginModule) as new (env: unknown) => {
+			invokeHook(
+				name: string,
+				event: unknown,
+				invocationId: string,
+				runtimeBridge?: unknown,
+				emailAvailable?: boolean,
+			): Promise<unknown>;
+			invokeRoute(
+				name: string,
+				input: unknown,
+				request: unknown,
+				invocationId: string,
+				runtimeBridge?: unknown,
+				emailAvailable?: boolean,
+			): Promise<unknown>;
+		};
+		const worker = new Entrypoint({
+			PLUGIN_ID: "email-context-wrapper",
+			PLUGIN_VERSION: "1.0.0",
+			BRIDGE: { emailSend },
+		});
+
+		await expect(worker.invokeHook("plugin:activate", {}, "inv-1", undefined, false)).resolves.toBe(
+			false,
+		);
+		await expect(worker.invokeRoute("status", {}, {}, "inv-2", undefined, false)).resolves.toEqual({
+			configured: false,
+		});
+		expect(emailSend).not.toHaveBeenCalled();
+
+		await expect(worker.invokeHook("plugin:activate", {}, "inv-3", undefined, true)).resolves.toBe(
+			true,
+		);
+		await expect(worker.invokeRoute("status", {}, {}, "inv-4", undefined, true)).resolves.toEqual({
+			configured: true,
+		});
+		expect(emailSend).toHaveBeenCalledOnce();
+	});
 });

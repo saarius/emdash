@@ -131,4 +131,69 @@ describe("Miniflare sandbox route errors", () => {
 			expect(contentActions.flush).toHaveBeenCalledWith("content-publisher", invocationId, true);
 		});
 	});
+
+	it("exposes ctx.email only while a host email provider is available", async () => {
+		const delivered: unknown[] = [];
+		let available = false;
+		runner = new MiniflareDevRunner({ db: null as never });
+		runner.setEmailSend(async (message, pluginId) => {
+			delivered.push({ message, pluginId });
+		});
+		runner.setEmailAvailable(() => available);
+
+		const plugin = await runner.load(
+			{
+				id: "order-emails",
+				version: "1.0.0",
+				capabilities: ["email:send"],
+				allowedHosts: [],
+				storage: {},
+				hooks: ["plugin:activate"],
+				routes: ["status"],
+				admin: {},
+			},
+			`
+			export default {
+				hooks: {
+					"plugin:activate": async (_event, ctx) => ({ hasEmail: Boolean(ctx.email) })
+				},
+				routes: {
+					"status": {
+						handler: async (_routeCtx, ctx) => {
+							if (!ctx.email) return { configured: false };
+							await ctx.email.send({
+								to: "buyer@example.com",
+								subject: "Order received",
+								text: "Confirmed"
+							});
+							return { configured: true };
+						}
+					}
+				}
+			};
+			`,
+		);
+
+		const request = {
+			url: "https://example.com/_emdash/api/plugins/order-emails/status",
+			method: "POST",
+			headers: {},
+			meta: { ip: null, userAgent: null, referer: null, geo: null },
+		};
+
+		await expect(plugin.invokeHook("plugin:activate", {})).resolves.toEqual({
+			hasEmail: false,
+		});
+		await expect(plugin.invokeRoute("status", {}, request)).resolves.toEqual({
+			configured: false,
+		});
+		expect(delivered).toEqual([]);
+
+		available = true;
+		await expect(plugin.invokeHook("plugin:activate", {})).resolves.toEqual({ hasEmail: true });
+		await expect(plugin.invokeRoute("status", {}, request)).resolves.toEqual({
+			configured: true,
+		});
+		expect(delivered).toHaveLength(1);
+	});
 });

@@ -146,7 +146,7 @@ async function unwrapRedirectResult(promise) {
 // Context Factory - creates ctx that proxies to BRIDGE
 // -----------------------------------------------------------------------------
 
-function createContext(env, originHook, invocationId, runtimeBridge) {
+function createContext(env, originHook, invocationId, runtimeBridge, emailAvailable = true) {
 	const bridge = env.BRIDGE;
 	const runtime = runtimeBridge ?? bridge;
 	const storageCollections = ${JSON.stringify(storageCollections)};
@@ -356,7 +356,7 @@ function createContext(env, originHook, invocationId, runtimeBridge) {
 	} : undefined;
 	
 	// Email access - proxies to bridge (capability enforced by bridge)
-	const email = ${hasEmailSend} ? {
+	const email = ${hasEmailSend} && emailAvailable !== false ? {
 		send: (message) => bridge.emailSend(message)
 	} : undefined;
 
@@ -396,8 +396,8 @@ function createContext(env, originHook, invocationId, runtimeBridge) {
 // -----------------------------------------------------------------------------
 
 export default class PluginEntrypoint extends WorkerEntrypoint {
-	async invokeHook(hookName, event, invocationId, runtimeBridge) {
-		const ctx = createContext(this.env, hookName, invocationId, runtimeBridge);
+	async invokeHook(hookName, event, invocationId, runtimeBridge, emailAvailable = true) {
+		const ctx = createContext(this.env, hookName, invocationId, runtimeBridge, emailAvailable);
 		
 		// Find the hook handler
 		const hookDef = hooks[hookName];
@@ -418,8 +418,8 @@ export default class PluginEntrypoint extends WorkerEntrypoint {
 		return handler(event, ctx);
 	}
 	
-	async invokeRoute(routeName, input, serializedRequest, invocationId, runtimeBridge) {
-		const ctx = createContext(this.env, undefined, invocationId, runtimeBridge);
+	async invokeRoute(routeName, input, serializedRequest, invocationId, runtimeBridge, emailAvailable = true) {
+		const ctx = createContext(this.env, undefined, invocationId, runtimeBridge, emailAvailable);
 		
 		// Find the route handler
 		const route = routes[routeName];

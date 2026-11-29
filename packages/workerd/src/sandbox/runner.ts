@@ -418,6 +418,7 @@ export class WorkerdSandboxRunner implements SandboxRunner {
 
 	/** Email send callback, wired from EmailPipeline */
 	private emailSendCallback: SandboxEmailSendCallback | null = null;
+	private emailAvailableCheck: (() => boolean) | null = null;
 	private commentModerateCallback: SandboxCommentModerateCallback | null = null;
 	private contentCreateCallback: SandboxContentCreateCallback | null = null;
 	private contentActionsCallback: ContentActionCallbacks | null = null;
@@ -619,6 +620,10 @@ export class WorkerdSandboxRunner implements SandboxRunner {
 	 */
 	setEmailSend(callback: SandboxEmailSendCallback | null): void {
 		this.emailSendCallback = callback;
+	}
+
+	setEmailAvailable(isAvailable: (() => boolean) | null): void {
+		this.emailAvailableCheck = isAvailable;
 	}
 
 	setCommentModerate(callback: SandboxCommentModerateCallback | null): void {
@@ -1127,6 +1132,10 @@ export class WorkerdSandboxRunner implements SandboxRunner {
 		return this.emailSendCallback;
 	}
 
+	get isEmailAvailable(): boolean {
+		return this.emailAvailableCheck ? this.emailAvailableCheck() : this.emailSendCallback !== null;
+	}
+
 	get commentModerate() {
 		return this.commentModerateCallback;
 	}
@@ -1278,7 +1287,11 @@ class WorkerdSandboxedPlugin implements SandboxedPluginInstance {
 						"Content-Type": "application/json",
 						Authorization: `Bearer ${this.runner.invokeAuthToken}`,
 					},
-					body: JSON.stringify({ event, invocationId }),
+					body: JSON.stringify({
+						event,
+						invocationId,
+						emailAvailable: this.runner.isEmailAvailable,
+					}),
 				},
 			).catch((error: unknown) => {
 				throw new SandboxUnavailableError(
@@ -1319,7 +1332,12 @@ class WorkerdSandboxedPlugin implements SandboxedPluginInstance {
 							"Content-Type": "application/json",
 							Authorization: `Bearer ${this.runner.invokeAuthToken}`,
 						},
-						body: stringifyRouteTransport({ input, request, invocationId }),
+						body: stringifyRouteTransport({
+							input,
+							request,
+							invocationId,
+							emailAvailable: this.runner.isEmailAvailable,
+						}),
 					},
 				);
 				if (!res.ok) {
